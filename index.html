@@ -4,32 +4,36 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Omni-Miner Bedrock Add-On Builder</title>
+<title>Omni-Miner Add-On Builder</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;padding:20px;display:grid;place-items:center;background:#10151d;color:#eef4fb;font-family:system-ui,sans-serif}
-.card{width:min(100%,620px);padding:26px;background:#1b2430;border:1px solid #344253;border-radius:18px;box-shadow:0 18px 50px #0007}
-h1{margin:0 0 12px;color:#67e8f9;font-size:1.65rem}
-p,li{color:#cbd5e1;line-height:1.55}
-button{width:100%;padding:16px;margin-top:14px;border:0;border-radius:12px;background:#38bdf8;color:#06121b;font-size:1.05rem;font-weight:800}
+body{margin:0;padding:20px;background:#10151d;color:#eef4fb;font-family:system-ui;display:grid;place-items:center;min-height:100vh}
+.card{width:min(100%,650px);background:#1b2430;padding:25px;border-radius:18px;border:1px solid #344253}
+h1{color:#67e8f9}
+p,li{line-height:1.5;color:#cbd5e1}
+button{width:100%;padding:17px;margin-top:15px;border:0;border-radius:12px;background:#38bdf8;color:#06121b;font-size:17px;font-weight:bold}
 button:disabled{opacity:.5}
-.note{margin-top:16px;padding:13px;background:#111923;border-left:4px solid #a78bfa;border-radius:8px;color:#dbe5f0;font-size:.9rem;line-height:1.5}
-#status{min-height:1.5em;margin-top:12px;color:#a7f3d0;font-size:.9rem;overflow-wrap:anywhere}
+#status{margin-top:15px;color:#a7f3d0;overflow-wrap:anywhere}
+.note{padding:13px;background:#111923;border-radius:9px;margin-top:15px;line-height:1.5}
 </style>
 </head>
 <body>
 <main class="card">
-<h1>⛏️ Omni-Miner Bedrock Add-On</h1>
-<p>Builds OmniMiner.mcaddon with a Behavior Pack, Resource Pack, custom pixel textures, recipes and Script API abilities.</p>
+<h1>⛏️ Omni-Miner 2.0</h1>
+<p>Custom swords, pickaxes, shards, placeable blocks, pixel textures, and special abilities.</p>
 <ul>
-<li><b>Omni-Pickaxe:</b> mines Bedrock, water and lava, collects Air Essence and scans nearby mobs for Souls.</li>
-<li><b>Mob Souls:</b> use a Soul to receive a matching Mob Charm and Mob Pickaxe.</li>
-<li><b>Element Gear:</b> Water, Lava and Air Pickaxes.</li>
+<li>Water Sword: Flood</li>
+<li>Lava Sword: Eruption</li>
+<li>Air Sword: Tornado</li>
+<li>Bedrock Sword: Earthquake</li>
+<li>Mob Sword: scanned mob powers</li>
+<li>Four custom placeable shard blocks</li>
+<li>Custom textures for every item and block</li>
 </ul>
 <button id="downloadBtn">Build and Download OmniMiner.mcaddon</button>
 <div id="status">Ready to build.</div>
-<div class="note"><b>Import:</b> Save the downloaded file to Files, then open it with Minecraft. Activate both packs in world settings. Test in a copy of your world first.</div>
+<div class="note">After importing, activate both packs in your world. Enable Beta APIs in Experiments. Test in a copy of your world first.</div>
 </main>
 
 <script>
@@ -42,406 +46,466 @@ function uuid(){
  });
 }
 
-function iconPng(primary,secondary,kind){
+/* Every custom item gets its own generated pixel texture. */
+const items=[
+ ["omni_pickaxe","Omni Pickaxe","#39d5e8","pick"],
+ ["mob_soul","Mob Soul","#bd70ff","soul"],
+ ["mob_charm","Mob Charm","#d49aff","charm"],
+ ["mob_pickaxe","Mob Pickaxe","#a76ce8","pick"],
+ ["bedrock_shard","Bedrock Shard","#68717d","shard"],
+ ["water_shard","Water Shard","#258cfa","shard"],
+ ["lava_shard","Lava Shard","#ff7521","shard"],
+ ["air_essence","Air Essence","#e8f5ff","shard"],
+ ["water_pickaxe","Water Pickaxe","#258cfa","pick"],
+ ["lava_pickaxe","Lava Pickaxe","#ff7521","pick"],
+ ["air_pickaxe","Air Pickaxe","#e8f5ff","pick"],
+ ["bedrock_pickaxe","Bedrock Pickaxe","#68717d","pick"],
+ ["water_sword","Water Sword","#258cfa","sword"],
+ ["lava_sword","Lava Sword","#ff7521","sword"],
+ ["air_sword","Air Sword","#e8f5ff","sword"],
+ ["bedrock_sword","Bedrock Sword","#68717d","sword"],
+ ["mob_sword","Mob Sword","#bd70ff","sword"]
+];
+
+const blocks=[
+ {id:"water_shard_block",item:"water_shard",name:"Water Shard Block",color:"#258cfa",dark:"#0755a8",light:"#8bdcff"},
+ {id:"lava_shard_block",item:"lava_shard",name:"Lava Shard Block",color:"#ff7521",dark:"#9b2709",light:"#ffe35b"},
+ {id:"bedrock_shard_block",item:"bedrock_shard",name:"Bedrock Shard Block",color:"#68717d",dark:"#252b35",light:"#b4bbc3"},
+ {id:"air_essence_block",item:"air_essence",name:"Air Essence Block",color:"#e8f5ff",dark:"#8aa9c5",light:"#ffffff"}
+];
+
+function texture(primary,type,dark,light){
  const c=document.createElement("canvas");
  c.width=16;c.height=16;
  const x=c.getContext("2d");
- const p=(a,b,w,h,col)=>{
-  x.fillStyle=col;x.fillRect(a,b,w,h);
- };
- if(kind==="pick"){
-  for(let i=0;i<10;i++)p(13-i,5+i,2,2,secondary);
-  p(2,2,11,3,primary);
-  p(1,4,3,4,primary);
-  p(11,4,4,4,primary);
- }else if(kind==="charm"){
-  p(5,2,6,12,primary);
-  p(3,4,10,8,primary);
-  p(5,5,2,2,"#fff");
+ const p=(a,b,w,h,col)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
+ const seed=[...primary].reduce((a,b)=>a+b.charCodeAt(0),0);
+ p(0,0,16,16,dark);
+ for(let y=0;y<16;y++){
+  for(let z=0;z<16;z++){
+   const n=(z*17+y*31+seed)%13;
+   if(n<5)p(z,y,1,1,primary);
+   if(n===7)p(z,y,1,1,light);
+  }
+ }
+ if(type==="pick"){
+  p(2,2,12,3,primary);p(1,4,4,3,light);
+  p(11,4,4,3,primary);
+  for(let i=0;i<9;i++)p(12-i,6+i,2,2,i%2?dark:light);
+ }else if(type==="sword"){
+  for(let i=0;i<10;i++)p(12-i,1+i,3,2,i%3===0?light:primary);
+  p(3,10,3,3,dark);p(1,12,7,2,light);
+  p(4,13,2,2,primary);
+ }else if(type==="soul"){
+  p(5,2,6,2,light);p(3,4,10,7,primary);
+  p(5,11,6,3,dark);p(7,5,2,2,"#ffffff");
+ }else if(type==="charm"){
+  p(5,2,6,12,primary);p(3,4,10,8,light);
+  p(6,6,4,4,dark);
  }else{
-  p(5,3,6,10,primary);
-  p(3,5,10,6,primary);
-  p(6,6,3,3,"#fff");
+  p(3,3,10,10,primary);p(5,5,6,6,light);
+  p(6,6,4,4,dark);
  }
  return c.toDataURL("image/png").split(",")[1];
 }
 
-const items=[
- ["omni_pickaxe","Omni-Pickaxe","#67e8f9","#78350f","pick"],
- ["mob_soul","Mob Soul","#c084fc","#6d28d9","charm"],
- ["mob_charm","Mob Charm","#c084fc","#78350f","charm"],
- ["mob_pickaxe","Mob Pickaxe","#c084fc","#78350f","pick"],
- ["bedrock_shard","Bedrock Shard","#64748b","#334155","charm"],
- ["water_shard","Water Shard","#38bdf8","#075985","charm"],
- ["lava_shard","Lava Shard","#fb923c","#7c2d12","charm"],
- ["air_essence","Air Essence","#e2e8f0","#64748b","charm"],
- ["water_pickaxe","Water Pickaxe","#38bdf8","#075985","pick"],
- ["lava_pickaxe","Lava Pickaxe","#fb923c","#7c2d12","pick"],
- ["air_pickaxe","Air Pickaxe","#e2e8f0","#64748b","pick"]
-];
-
-const SCRIPT = String.raw`import { world, ItemStack } from "@minecraft/server";
-
-const airCooldown=new Map();
-
-function pretty(id){
- return id.replace("minecraft:","").split("_")
- .map(s=>s[0].toUpperCase()+s.slice(1)).join(" ");
-}
-
-function give(player,item){
- const inv=player.getComponent("minecraft:inventory")?.container;
- if(!inv)return;
- const left=inv.addItem(item);
- if(left)player.dimension.spawnItem(left,player.location);
-}
-
-function bar(p,t){
- try{p.onScreenDisplay.setActionBar(t);}catch{}
-}
-
-function effect(p,id,ticks,amplifier=0){
- try{p.addEffect(id,ticks,{amplifier,showParticles:true});}catch{}
-}
-
-function loreType(item){
- try{
-  for(const line of item.getLore()){
-   if(line.startsWith("§7MobType:"))
-    return line.slice(10).trim();
+function blockTexture(b){
+ const c=document.createElement("canvas");
+ c.width=16;c.height=16;
+ const x=c.getContext("2d");
+ x.fillStyle=b.color;x.fillRect(0,0,16,16);
+ const seed=b.id.length*7;
+ for(let y=0;y<16;y++){
+  for(let z=0;z<16;z++){
+   const n=(z*19+y*23+seed)%11;
+   if(n<3){x.fillStyle=b.dark;x.fillRect(z,y,1,1)}
+   else if(n===5||n===6){x.fillStyle=b.light;x.fillRect(z,y,1,1)}
   }
- }catch{}
- return "minecraft:pig";
+ }
+ return c.toDataURL("image/png").split(",")[1];
 }
 
-function soulFor(id){
- const s=new ItemStack("omni:mob_soul",1);
- s.nameTag="§d"+pretty(id)+" Soul";
- s.setLore([
-  "§7MobType:"+id,
-  "§eUse to receive a matching Mob Charm and Pickaxe."
- ]);
- return s;
-}
+const SCRIPT=String.raw`
+import {world,ItemStack} from "@minecraft/server";
 
-function bound(id,mob){
- const s=new ItemStack(id,1);
- s.nameTag="§d"+pretty(mob)+
- (id.endsWith("charm")?" Charm":" Pickaxe");
- s.setLore(["§7MobType:"+mob]);
- return s;
-}
+const cooldown=new Map();
 
-function scanEntity(p){
+function msg(p,t){
+ try{p.onScreenDisplay.setActionBar(t)}catch{}
+}
+function give(p,id){
  try{
-  const hits=p.getEntitiesFromViewDirection({maxDistance:7});
-  const target=hits&&hits.length?hits[0].entity:undefined;
-
-  if(target&&target.typeId!=="minecraft:player"){
-   give(p,soulFor(target.typeId));
-   bar(p,"§dScanned "+pretty(target.typeId)+" — Mob Soul collected!");
+  const inv=p.getComponent("minecraft:inventory")?.container;
+  if(inv)inv.addItem(new ItemStack(id,1));
+ }catch(e){console.warn(e)}
+}
+function particle(p,id){
+ try{p.dimension.spawnParticle(id,p.location)}catch{}
+}
+function nearby(p,r){
+ try{return p.dimension.getEntities({location:p.location,maxDistance:r})}
+ catch{return []}
+}
+function ready(p,key,delay=3500){
+ const k=p.id+":"+key;
+ const now=Date.now();
+ if(now-(cooldown.get(k)||0)<delay){
+  msg(p,"§7Ability recharging...");
+  return false;
+ }
+ cooldown.set(k,now);
+ return true;
+}
+function targetBlock(p){
+ try{
+  const h=p.getBlockFromViewDirection({maxDistance:9,includeLiquidBlocks:true});
+  return h?.block;
+ }catch{return undefined}
+}
+function flood(p){
+ const b=targetBlock(p);
+ if(!b){msg(p,"§bLook at a block to use Flood!");return}
+ const d=p.dimension;
+ const loc=b.location;
+ let placed=0;
+ for(let x=-2;x<=2;x++){
+  for(let z=-2;z<=2;z++){
+   try{
+    const q=d.getBlock({x:loc.x+x,y:loc.y+1,z:loc.z+z});
+    if(q&&q.typeId==="minecraft:air"){
+     q.setType("minecraft:water");
+     placed++;
+    }
+   }catch{}
+  }
+ }
+ for(let i=0;i<8;i++)particle(p,"minecraft:water_splash_particle");
+ msg(p,"§bFLOOD! §fWater spread to "+placed+" spaces.");
+}
+function eruption(p){
+ const d=p.dimension;
+ const l=p.location;
+ for(let i=0;i<18;i++){
+  const a=i*Math.PI/9;
+  const pos={x:l.x+Math.cos(a)*3,y:l.y,z:l.z+Math.sin(a)*3};
+  try{d.spawnParticle("minecraft:lava_particle",pos)}catch{}
+  try{d.spawnParticle("minecraft:basic_flame_particle",pos)}catch{}
+ }
+ for(const e of nearby(p,4)){
+  if(e.id===p.id||e.typeId==="minecraft:item")continue;
+  try{e.applyDamage(3)}catch{}
+ }
+ msg(p,"§6ERUPTION! §eA ring of lava energy erupts!");
+}
+function tornado(p){
+ const l=p.location;
+ for(let i=0;i<24;i++){
+  const a=i*Math.PI/6;
+  const pos={x:l.x+Math.cos(a)*2,y:l.y+(i%6)*0.5,z:l.z+Math.sin(a)*2};
+  try{p.dimension.spawnParticle("minecraft:basic_cloud_particle",pos)}catch{}
+ }
+ for(const e of nearby(p,7)){
+  if(e.id===p.id)continue;
+  if(e.typeId==="minecraft:item"){
+   try{e.applyImpulse({x:0,y:0.65,z:0})}catch{}
+  }else{
+   const dx=l.x-e.location.x,dz=l.z-e.location.z;
+   const len=Math.max(1,Math.sqrt(dx*dx+dz*dz));
+   try{e.applyImpulse({x:dx/len*0.35,y:0.75,z:dz/len*0.35})}catch{}
+  }
+ }
+ msg(p,"§fTORNADO! §bThe wind lifts nearby things!");
+}
+function earthquake(p){
+ const l=p.location;
+ for(let ring=1;ring<=5;ring++){
+  for(let i=0;i<12;i++){
+   const a=i*Math.PI/6;
+   const pos={x:l.x+Math.cos(a)*ring,y:l.y,z:l.z+Math.sin(a)*ring};
+   try{p.dimension.spawnParticle("minecraft:critical_hit_emitter",pos)}catch{}
+  }
+ }
+ for(const e of nearby(p,7)){
+  if(e.id===p.id)continue;
+  const dx=e.location.x-l.x,dz=e.location.z-l.z;
+  const len=Math.max(1,Math.sqrt(dx*dx+dz*dz));
+  try{e.applyImpulse({x:dx/len*1.15,y:0.45,z:dz/len*1.15})}catch{}
+ }
+ msg(p,"§7EARTHQUAKE! §fThe ground sends out a shockwave!");
+}
+function scan(p){
+ try{
+  const hits=p.getEntitiesFromViewDirection({maxDistance:8});
+  const e=hits?.[0]?.entity;
+  if(e&&e.typeId!=="minecraft:player"){
+   const s=new ItemStack("omni:mob_soul",1);
+   s.nameTag="§d"+e.typeId.replace("minecraft:","")+" Soul";
+   s.setLore(["MobType:"+e.typeId]);
+   const inv=p.getComponent("minecraft:inventory")?.container;
+   inv?.addItem(s);
+   msg(p,"§dScanned "+e.typeId+"!");
    return true;
   }
  }catch{}
+ msg(p,"§7Look directly at a mob to scan it.");
  return false;
 }
-
-function mine(p){
- const dim=p.dimension;
-
- if(scanEntity(p))return;
-
+function mobPower(p,item){
+ let mob="minecraft:pig";
  try{
-  const hit=p.getBlockFromViewDirection({
-   maxDistance:6,
-   includeLiquidBlocks:true,
-   includePassableBlocks:true
-  });
-
-  if(hit&&hit.block){
-   const id=hit.block.typeId;
-   let drop="";
-
-   if(id==="minecraft:bedrock")
-    drop="omni:bedrock_shard";
-   else if(id==="minecraft:water"||id==="minecraft:flowing_water")
-    drop="omni:water_shard";
-   else if(id==="minecraft:lava"||id==="minecraft:flowing_lava")
-    drop="omni:lava_shard";
-
-   if(drop){
-    hit.block.setType("minecraft:air");
-    give(p,new ItemStack(drop,1));
-    bar(p,"§bCollected "+drop.replace("omni:","").replace("_"," ")+"!");
-    return;
-   }
-  }
+  const lore=item.getLore();
+  const line=lore.find(x=>x.startsWith("MobType:"));
+  if(line)mob=line.slice(8);
  }catch{}
-
- const now=Date.now();
- const last=airCooldown.get(p.id)||0;
-
- if(now-last>1200){
-  airCooldown.set(p.id,now);
-  give(p,new ItemStack("omni:air_essence",1));
-
+ if(mob.includes("creeper")){
+  for(let i=0;i<12;i++)particle(p,"minecraft:large_explosion");
+  for(const e of nearby(p,4)){
+   if(e.id!==p.id)try{e.applyDamage(5)}catch{}
+  }
+  msg(p,"§aCreeper Burst!");
+ }else if(mob.includes("ender")){
   try{
-   dim.spawnParticle("minecraft:basic_cloud_particle",p.location);
+   const v=p.getViewDirection();
+   p.teleport({x:p.location.x+v.x*7,y:p.location.y+2,z:p.location.z+v.z*7});
   }catch{}
-
-  bar(p,"§fCollected Air Essence!");
+  msg(p,"§5Ender Blink!");
+ }else if(mob.includes("blaze")){
+  for(let i=0;i<16;i++)particle(p,"minecraft:basic_flame_particle");
+  for(const e of nearby(p,5)){
+   if(e.id!==p.id)try{e.setOnFire(4)}catch{}
+  }
+  msg(p,"§6Blaze Burst!");
+ }else if(mob.includes("spider")){
+  for(let i=0;i<12;i++)particle(p,"minecraft:spider_web");
+  for(const e of nearby(p,5)){
+   if(e.id!==p.id)try{e.applyImpulse({x:0,y:0.5,z:0})}catch{}
+  }
+  msg(p,"§dWeb Burst!");
  }else{
-  bar(p,"§7Air Essence is recharging...");
- }
-}
-
-function useSoul(p,item){
- const mob=loreType(item);
-
- give(p,bound("omni:mob_charm",mob));
- give(p,bound("omni:mob_pickaxe",mob));
-
- const inv=p.getComponent("minecraft:inventory")?.container;
-
- if(inv){
-  const slot=p.selectedSlotIndex;
-  const held=inv.getItem(slot);
-
-  if(held){
-   if(held.amount>1){
-    held.amount--;
-    inv.setItem(slot,held);
-   }else{
-    inv.setItem(slot,undefined);
-   }
+  for(let i=0;i<16;i++)particle(p,"minecraft:totem_particle");
+  for(const e of nearby(p,5)){
+   if(e.id!==p.id)try{e.applyImpulse({x:0,y:0.8,z:0})}catch{}
   }
+  msg(p,"§dMob Power!");
  }
-
- bar(p,"§dReceived "+pretty(mob)+" Charm + Pickaxe!");
 }
-
-function useItem(p,item){
+function use(p,item){
  const id=item.typeId;
-
- if(id==="omni:omni_pickaxe")
-  return mine(p);
-
- if(id==="omni:mob_soul")
-  return useSoul(p,item);
-
- if(id==="omni:mob_charm"||id==="omni:mob_pickaxe"){
-  const mob=loreType(item);
-
-  if(mob.includes("spider")){
-   effect(p,"jump_boost",300,2);
-   effect(p,"speed",300,1);
-  }else if(mob.includes("skeleton")){
-   effect(p,"night_vision",600,0);
-   effect(p,"haste",300,1);
-  }else if(mob.includes("blaze")){
-   effect(p,"fire_resistance",300,0);
-   effect(p,"haste",300,1);
-  }else if(mob.includes("guardian")||mob.includes("dolphin")){
-   effect(p,"water_breathing",600,0);
-   effect(p,"conduit_power",300,0);
-  }else if(mob.includes("ender")){
-   effect(p,"slow_falling",300,0);
-   effect(p,"speed",200,1);
-  }else{
-   effect(p,"haste",300,2);
-   effect(p,"resistance",200,0);
-  }
-
-  bar(p,"§d"+pretty(mob)+" utility power activated!");
-  return;
+ if(id==="omni:omni_pickaxe"){scan(p);return}
+ if(id==="omni:water_sword"){
+  if(ready(p,"flood"))flood(p);return
  }
-
+ if(id==="omni:lava_sword"){
+  if(ready(p,"eruption"))eruption(p);return
+ }
+ if(id==="omni:air_sword"){
+  if(ready(p,"tornado"))tornado(p);return
+ }
+ if(id==="omni:bedrock_sword"){
+  if(ready(p,"earthquake"))earthquake(p);return
+ }
+ if(id==="omni:mob_sword"){
+  if(ready(p,"mob"))mobPower(p,item);return
+ }
+ if(id==="omni:mob_soul"){
+  const charm=new ItemStack("omni:mob_charm",1);
+  const sword=new ItemStack("omni:mob_sword",1);
+  try{
+   const lore=item.getLore();
+   charm.setLore(lore);sword.setLore(lore);
+   const inv=p.getComponent("minecraft:inventory")?.container;
+   inv?.addItem(charm);inv?.addItem(sword);
+   msg(p,"§dMob Charm and Mob Sword received!");
+  }catch{}
+  return
+ }
  if(id==="omni:water_pickaxe"){
-  effect(p,"water_breathing",600,0);
-  effect(p,"haste",300,2);
- }else if(id==="omni:lava_pickaxe"){
-  effect(p,"fire_resistance",600,0);
-  effect(p,"haste",300,2);
- }else if(id==="omni:air_pickaxe"){
-  effect(p,"speed",300,1);
-  effect(p,"jump_boost",300,2);
-  effect(p,"slow_falling",300,0);
-  effect(p,"haste",300,1);
+  if(ready(p,"waterpick"))flood(p);return
+ }
+ if(id==="omni:lava_pickaxe"){
+  if(ready(p,"lavapick"))eruption(p);return
+ }
+ if(id==="omni:air_pickaxe"){
+  if(ready(p,"airpick"))tornado(p);return
+ }
+ if(id==="omni:bedrock_pickaxe"){
+  if(ready(p,"bedrockpick"))earthquake(p);return
+ }
+ if(id==="omni:mob_pickaxe"||id==="omni:mob_charm"){
+  if(ready(p,"mobgear"))mobPower(p,item);return
  }
 }
-
 world.afterEvents.itemUse.subscribe(ev=>{
  const p=ev.source;
- const item=ev.itemStack;
+ if(!p||p.typeId!=="minecraft:player"||!ev.itemStack)return;
+ try{use(p,ev.itemStack)}
+ catch(e){console.warn("[OmniMiner]",e);msg(p,"§cOmni-Miner ability error")}
+});
+`;
 
- if(!p||p.typeId!=="minecraft:player"||!item)return;
-
- try{
-  useItem(p,item);
- }catch(err){
-  console.warn("[OmniMiner] "+err);
-  bar(p,"§cOmni-Miner error. Check content log.");
- }
-});`;
-
-function itemJson(id,name){
+function itemJSON(id,name,blockId){
+ const components={
+  "minecraft:display_name":{value:name},
+  "minecraft:icon":{texture:"omni_"+id},
+  "minecraft:max_stack_size":blockId?64:(id==="mob_soul"?16:1),
+  "minecraft:hand_equipped":!blockId
+ };
+ if(blockId)components["minecraft:block_placer"]={block:blockId};
  return{
-  format_version:"1.21.0",
+  format_version:"1.21.80",
   "minecraft:item":{
+   description:{identifier:"omni:"+id,menu_category:{category:blockId?"construction":"items"}},
+   components
+  }
+ };
+}
+function blockJSON(b){
+ return{
+  format_version:"1.21.80",
+  "minecraft:block":{
    description:{
-    identifier:"omni:"+id,
-    menu_category:{category:"items"}
+    identifier:"omni:"+b.id,
+    menu_category:{category:"construction"}
    },
    components:{
-    "minecraft:display_name":{value:name},
-    "minecraft:icon":{texture:"omni:"+id},
-    "minecraft:max_stack_size":id==="mob_soul"?16:1,
-    "minecraft:hand_equipped":true
+    "minecraft:destructible_by_mining":{seconds_to_destroy:1.5},
+    "minecraft:destructible_by_explosion":{explosion_resistance:6},
+    "minecraft:collision_box":true,
+    "minecraft:selection_box":true,
+    "minecraft:geometry":"minecraft:geometry.full_block",
+    "minecraft:material_instances":{
+     "*":{texture:"omni_"+b.id,render_method:"opaque"}
+    }
    }
   }
  };
 }
-
-function recipe(result,pattern,key){
+function recipe(id,pattern,key){
  return{
   format_version:"1.20.10",
   "minecraft:recipe_shaped":{
-   description:{identifier:"omni:recipe_"+result},
+   description:{identifier:"omni:recipe_"+id},
    tags:["crafting_table"],
-   pattern,
-   key,
-   result:{item:"omni:"+result,count:1}
+   pattern,key,
+   result:{item:"omni:"+id,count:1}
   }
  };
 }
 
 async function build(){
- const btn=$("downloadBtn");
- const status=$("status");
-
+ const btn=$("downloadBtn"),status=$("status");
  if(!window.JSZip){
-  status.textContent="JSZip did not load. Check your connection and reload.";
+  status.textContent="JSZip failed to load. Reload the page.";
   return;
  }
-
  btn.disabled=true;
- status.textContent="Building OmniMiner.mcaddon...";
-
+ status.textContent="Building textures and both packs...";
  try{
   const zip=new JSZip();
   const bp=zip.folder("OmniMiner_BP");
   const rp=zip.folder("OmniMiner_RP");
-  const v=[1,0,0];
-
-  const bh=uuid(),bd=uuid(),bs=uuid();
-  const rh=uuid(),rm=uuid();
+  const version=[1,0,0];
+  const bh=uuid(),bd=uuid(),bs=uuid(),rh=uuid(),rm=uuid();
 
   bp.file("manifest.json",JSON.stringify({
    format_version:2,
-   header:{
-    name:"Omni-Miner BP",
-    description:"Mining, scanning and utility abilities",
-    uuid:bh,version:v,min_engine_version:[1,26,60]
-   },
+   header:{name:"Omni-Miner Behavior",description:"Omni-Miner items, blocks and abilities",uuid:bh,version,min_engine_version:[1,26,60]},
    modules:[
-    {type:"data",uuid:bd,version:v},
-    {type:"script",language:"javascript",entry:"scripts/main.js",uuid:bs,version:v}
+    {type:"data",uuid:bd,version},
+    {type:"script",language:"javascript",entry:"scripts/main.js",uuid:bs,version}
    ],
    dependencies:[
-    {uuid:rh,version:v},
+    {uuid:rh,version},
     {module_name:"@minecraft/server",version:"2.0.0"}
    ]
   },null,2));
 
   rp.file("manifest.json",JSON.stringify({
    format_version:2,
-   header:{
-    name:"Omni-Miner RP",
-    description:"Omni-Miner pixel textures",
-    uuid:rh,version:v,min_engine_version:[1,26,60]
-   },
-   modules:[{type:"resources",uuid:rm,version:v}]
+   header:{name:"Omni-Miner Resources",description:"Omni-Miner custom textures",uuid:rh,version,min_engine_version:[1,26,60]},
+   modules:[{type:"resources",uuid:rm,version}]
   },null,2));
 
   bp.file("scripts/main.js",SCRIPT);
 
-  const map={};
+  const itemMap={};
+  const terrainMap={};
+  const blockMap={};
 
-  for(const [id,name,a,b,k] of items){
-   bp.file("items/"+id+".json",JSON.stringify(itemJson(id,name),null,2));
-   map["omni:"+id]={textures:"textures/items/"+id};
-   rp.file("textures/items/"+id+".png",iconPng(a,b,k),{base64:true});
+  for(const [id,name,color,type] of items){
+   const dark="#202b3a";
+   const light="#ffffff";
+   const key="omni_"+id;
+   bp.file("items/"+id+".json",JSON.stringify(itemJSON(id,name),null,2));
+   rp.file("textures/items/"+id+".png",texture(color,type,dark,light),{base64:true});
+   itemMap[key]={textures:"textures/items/"+id};
+  }
+
+  for(const b of blocks){
+   bp.file("blocks/"+b.id+".json",JSON.stringify(blockJSON(b),null,2));
+   bp.file("items/"+b.item+".json",JSON.stringify(itemJSON(b.item,b.name,"omni:"+b.id),null,2));
+   const key="omni_"+b.id;
+   const png=blockTexture(b);
+   rp.file("textures/blocks/"+b.id+".png",png,{base64:true});
+   terrainMap[key]={textures:"textures/blocks/"+b.id};
+   blockMap["omni:"+b.id]={textures:key,sound:"stone"};
+   itemMap["omni_"+b.item]={textures:"textures/blocks/"+b.id};
   }
 
   rp.file("textures/item_texture.json",JSON.stringify({
-   resource_pack_name:"Omni-Miner RP",
+   resource_pack_name:"Omni-Miner Resources",
    texture_name:"atlas.items",
-   texture_data:map
+   texture_data:itemMap
   },null,2));
 
+  rp.file("textures/terrain_texture.json",JSON.stringify({
+   resource_pack_name:"Omni-Miner Resources",
+   texture_name:"atlas.terrain",
+   padding:8,num_mip_levels:4,texture_data:terrainMap
+  },null,2));
+
+  rp.file("blocks.json",JSON.stringify(blockMap,null,2));
+
   const recipes=[
-   recipe("omni_pickaxe",["DDD"," S "," S "],{
-    D:{item:"minecraft:diamond"},
-    S:{item:"minecraft:stick"}
-   }),
-   recipe("water_pickaxe",["WWW"," S "," S "],{
-    W:{item:"omni:water_shard"},
-    S:{item:"minecraft:stick"}
-   }),
-   recipe("lava_pickaxe",["LLL"," B "," B "],{
-    L:{item:"omni:lava_shard"},
-    B:{item:"minecraft:blaze_rod"}
-   }),
-   recipe("air_pickaxe",["AAA"," S "," S "],{
-    A:{item:"omni:air_essence"},
-    S:{item:"minecraft:stick"}
-   })
+   recipe("omni_pickaxe",["DDD"," S "," S "],{D:{item:"minecraft:diamond"},S:{item:"minecraft:stick"}}),
+   recipe("water_sword",["W","W","S"],{W:{item:"omni:water_shard"},S:{item:"minecraft:stick"}}),
+   recipe("lava_sword",["L","L","B"],{L:{item:"omni:lava_shard"},B:{item:"minecraft:blaze_rod"}}),
+   recipe("air_sword",["A","A","S"],{A:{item:"omni:air_essence"},S:{item:"minecraft:stick"}}),
+   recipe("bedrock_sword",["D","D","S"],{D:{item:"omni:bedrock_shard"},S:{item:"minecraft:stick"}}),
+   recipe("water_pickaxe",["WWW"," S "," S "],{W:{item:"omni:water_shard"},S:{item:"minecraft:stick"}}),
+   recipe("lava_pickaxe",["LLL"," B "," B "],{L:{item:"omni:lava_shard"},B:{item:"minecraft:blaze_rod"}}),
+   recipe("air_pickaxe",["AAA"," S "," S "],{A:{item:"omni:air_essence"},S:{item:"minecraft:stick"}}),
+   recipe("bedrock_pickaxe",["DDD"," S "," S "],{D:{item:"omni:bedrock_shard"},S:{item:"minecraft:stick"}})
   ];
+  recipes.forEach((r,i)=>bp.file("recipes/recipe_"+i+".json",JSON.stringify(r,null,2)));
 
-  recipes.forEach((r,i)=>{
-   bp.file("recipes/recipe_"+i+".json",JSON.stringify(r,null,2));
-  });
-
-  status.textContent="Creating download...";
-
+  status.textContent="Compressing OmniMiner.mcaddon...";
   const blob=await zip.generateAsync({
    type:"blob",
    mimeType:"application/zip",
    compression:"DEFLATE",
    compressionOptions:{level:6}
   });
+  const file=new File([blob],"OmniMiner.mcaddon",{type:"application/zip"});
 
-  const file=new File([blob],"OmniMiner.mcaddon",{
-   type:"application/zip"
-  });
-
-  if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
-   await navigator.share({
-    files:[file],
-    title:"OmniMiner.mcaddon"
-   });
-   status.textContent="Choose Save to Files or Minecraft from the share menu.";
+  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+   await navigator.share({files:[file],title:"OmniMiner.mcaddon"});
+   status.textContent="Share menu opened. Choose Save to Files or Minecraft.";
   }else{
    const url=URL.createObjectURL(blob);
    const a=document.createElement("a");
-   a.href=url;
-   a.download="OmniMiner.mcaddon";
-   a.style.display="none";
-   document.body.appendChild(a);
-   a.click();
-   a.remove();
+   a.href=url;a.download="OmniMiner.mcaddon";
+   document.body.appendChild(a);a.click();a.remove();
    setTimeout(()=>URL.revokeObjectURL(url),60000);
    status.textContent="Download started. Check your Files app.";
   }
-
  }catch(e){
   console.error(e);
-  status.textContent="Download error: "+(e?.message||String(e));
+  status.textContent="BUILD ERROR: "+(e?.message||String(e));
  }finally{
   btn.disabled=false;
  }
 }
-
 $("downloadBtn").addEventListener("click",build);
 </script>
 </body>
