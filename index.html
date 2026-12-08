@@ -8,11 +8,12 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;padding:20px;display:grid;place-items:center;background:#10151d;color:#eef4fb;font-family:system-ui,-apple-system,sans-serif}
+body{margin:0;min-height:100vh;padding:20px;display:grid;place-items:center;background:#10151d;color:#eef4fb;font-family:system-ui,sans-serif}
 .card{width:min(100%,620px);padding:26px;background:#1b2430;border:1px solid #344253;border-radius:18px;box-shadow:0 18px 50px #0007}
 h1{margin:0 0 12px;color:#67e8f9;font-size:1.65rem}
 p,li{color:#cbd5e1;line-height:1.55}
 button{width:100%;padding:16px;margin-top:14px;border:0;border-radius:12px;background:#38bdf8;color:#06121b;font-size:1.05rem;font-weight:800}
+button:disabled{opacity:.5}
 .note{margin-top:16px;padding:13px;background:#111923;border-left:4px solid #a78bfa;border-radius:8px;color:#dbe5f0;font-size:.9rem;line-height:1.5}
 #status{min-height:1.5em;margin-top:12px;color:#a7f3d0;font-size:.9rem;overflow-wrap:anywhere}
 </style>
@@ -27,8 +28,8 @@ button{width:100%;padding:16px;margin-top:14px;border:0;border-radius:12px;backg
 <li><b>Element Gear:</b> Water, Lava and Air Pickaxes.</li>
 </ul>
 <button id="downloadBtn">Build and Download OmniMiner.mcaddon</button>
-<div id="status"></div>
-<div class="note"><b>Import:</b> Open the downloaded file with Minecraft, then activate both packs in world settings. Test in a copy of your world first.</div>
+<div id="status">Ready to build.</div>
+<div class="note"><b>Import:</b> Save the downloaded file to Files, then open it with Minecraft. Activate both packs in world settings. Test in a copy of your world first.</div>
 </main>
 
 <script>
@@ -324,7 +325,7 @@ async function build(){
  }
 
  btn.disabled=true;
- status.textContent="Building both packs...";
+ status.textContent="Building OmniMiner.mcaddon...";
 
  try{
   const zip=new JSZip();
@@ -401,28 +402,41 @@ async function build(){
    bp.file("recipes/recipe_"+i+".json",JSON.stringify(r,null,2));
   });
 
+  status.textContent="Creating download...";
+
   const blob=await zip.generateAsync({
    type:"blob",
-   mimeType:"application/octet-stream",
+   mimeType:"application/zip",
    compression:"DEFLATE",
    compressionOptions:{level:6}
   });
 
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement("a");
-  a.href=url;
-  a.download="OmniMiner.mcaddon";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  const file=new File([blob],"OmniMiner.mcaddon",{
+   type:"application/zip"
+  });
 
-  setTimeout(()=>URL.revokeObjectURL(url),30000);
-
-  status.textContent="Finished! OmniMiner.mcaddon was generated. Open it with Minecraft to import.";
+  if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+   await navigator.share({
+    files:[file],
+    title:"OmniMiner.mcaddon"
+   });
+   status.textContent="Choose Save to Files or Minecraft from the share menu.";
+  }else{
+   const url=URL.createObjectURL(blob);
+   const a=document.createElement("a");
+   a.href=url;
+   a.download="OmniMiner.mcaddon";
+   a.style.display="none";
+   document.body.appendChild(a);
+   a.click();
+   a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),60000);
+   status.textContent="Download started. Check your Files app.";
+  }
 
  }catch(e){
   console.error(e);
-  status.textContent="Build failed: "+(e?.message||String(e));
+  status.textContent="Download error: "+(e?.message||String(e));
  }finally{
   btn.disabled=false;
  }
